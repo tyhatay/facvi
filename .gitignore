@@ -1,0 +1,12 @@
+data/
+outputs/
+logs/
+__pycache__/
+*.py[cod]
+*.gdb/
+*.gpkg
+*.tif
+*.hdf
+*.osm.pbf
+.env
+*.netrc

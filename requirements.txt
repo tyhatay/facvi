@@ -21,7 +21,6 @@ scipy>=1.11
 # ── HDF (MODIS snow cover) ────────────────────────────────────────────────────
 pyhdf>=0.10         # read MODIS HDF4 files
 requests>=2.31
-netrc                # stdlib; listed for documentation only
 
 # ── Spatial analysis ──────────────────────────────────────────────────────────
 libpysal>=4.9
@@ -39,3 +38,9 @@ shap>=0.45          # optional but required for SHAP plots in step 15
 
 # ── Visualisation ─────────────────────────────────────────────────────────────
 matplotlib>=3.8
+
+# ── Additional packages used by analysis/ ────────────────────────────────────
+cartopy>=0.22
+tqdm>=4.66
+earthaccess>=0.9
+affine>=2.4

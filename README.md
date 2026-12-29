@@ -1,8 +1,17 @@
 # FACVI — Forest Access Climate Vulnerability Index
 
-A reproducible, open-data pipeline that computes a composite Forest Access Climate Vulnerability Index (FACVI) for any country using only publicly available datasets.
+A composite index of forest access vulnerability built from 14 variables in three dimensions.
 
-## Overview
+This repository holds two sets of code:
+
+| Folder | Purpose |
+|--------|---------|
+| `analysis/` | The scripts that produced the Türkiye results of the FACVI manuscript (not yet published) |
+| repository root | A generalized version of the pipeline for other study areas. It is **not** the code behind the manuscript numbers, and its results have not been verified against them |
+
+**Update, 29 December 2026.** The earlier Türkiye figures in `figures/` came from a run that used the wrong WorldClim bioclimatic layers. The analysis was rerun with BIO1, BIO12, BIO5 and BIO15, and the figures were replaced. Do not use results from the earlier figures.
+
+## Variables
 
 FACVI combines 14 variables across three dimensions:
 
@@ -16,28 +25,60 @@ FACVI combines 14 variables across three dimensions:
 | | S2 | Topographic Wetness Index | SRTM 30m (pysheds D8) |
 | | S3 | Soil erodibility K-factor | SoilGrids v2.0 |
 | | S4 | Vegetation cover / NDVI (inv.) | MODIS MOD13A3 |
-| | S5 | Snow cover days | MODIS MOD10CM |
+| | S5 | Snow cover days | MODIS MOD10CM v6.1 |
 | Network (25%) | N1 | Road density (inv.) | OpenStreetMap |
 | | N2 | Road surface quality (inv.) | OpenStreetMap |
 | | N3 | Stream proximity (inv.) | HydroRIVERS v1.0 |
-| | N4 | Watchtower distance | User-provided (optional) |
-| | N5 | Fire management centre distance | User-provided (optional) |
+| | N4 | Watchtower distance | National fire agency (optional) |
+| | N5 | Fire management centre distance | National fire agency (optional) |
 
 Weights are computed via Shannon entropy with dimension-level priors (OECD 2008). Four CMIP6 scenarios are processed: SSP2-4.5 and SSP5-8.5 at 2050 and 2100.
 
-## Critical note on N4 and N5 (fire infrastructure variables)
+## Reproducing the Türkiye analysis (`analysis/`)
 
-N4 (fire watchtower distance) and N5 (fire management centre distance) carried **24.3% of total FACVI weight** in the published Turkey analysis (N4 = 12.5%, N5 = 11.8%). By contrast, N1+N2+N3 together accounted for only 0.7%. The Network dimension is therefore dominated by fire suppression infrastructure proximity, not road density.
+Run every script from the repository root. Inputs and outputs are written to `data/` and `outputs/`, which are not tracked.
 
-**If you run the pipeline without N4/N5 data, the resulting FACVI values will differ substantially from the published results.** The index will still run (N4 and N5 are treated as optional and gracefully excluded), but the Network dimension will collapse to near-zero weight, and the 25% Network prior will be effectively unrepresented.
+```bash
+python analysis/00_download_data.py          # WorldClim baseline, SRTM, HydroRIVERS, NDVI, SoilGrids
+python analysis/00f_worldclim_cmip6.py       # CMIP6 layers, 2041-2060 and 2081-2100
+python analysis/00c_forest_mask.py           # ESA WorldCover 2021 tree cover
+python analysis/00d_ecoregion_prep.py        # RESOLVE Ecoregions 2017
+python analysis/compute_twi_pysheds.py       # TWI (pysheds D8, EPSG:32636, 250 m)
+python analysis/01_osm_download.py
+python analysis/02_grid_density.py
+python analysis/03_physical_variables.py
+python analysis/04_climate_deltas.py
+python analysis/02c_forest_filter.py
+python analysis/00e_landslide_prep.py        # needs the MTA landslide inventory
+python analysis/03b_dist_stream.py
+python analysis/10_new_variables.py          # BIO15, fire watchtower and centre distances
+python analysis/10b_modis_snow.py
+python analysis/05_entropy_rvi.py            # weights and FACVI scores
+python analysis/06_spatial_analysis.py
+python analysis/07_sensitivity_analysis.py
+python analysis/08_fire_validation.py        # needs GDF fire records
+python analysis/09_compound_hazard.py        # needs the MTA landslide inventory
+python analysis/12_ml_comparison.py
+python analysis/15_no_fire_infrastructure.py # FACVI without N4 and N5
+python analysis/00_study_area_figure.py      # Figure 1
+python analysis/14_pipeline_figure.py        # Figure 2
+```
 
-To reproduce Turkey results or to produce a comparable index for another country:
-- **Turkey**: the GDF (General Directorate of Forestry) fire watchtower and fire management centre coordinates are included in GDF's publicly released annual reports and spatial data portals.
-- **Other countries**: identify equivalent national fire agency infrastructure layers (watchtowers, dispatch centres, ranger stations) and provide them as point GeoPackages. Compute Euclidean distances to grid cell centroids and add columns `dist_watchtower_m` and `dist_fmc_m` to the grid file before running step 10.
+Scripts `05` and `15` were rerun from this folder on the processed grid and reproduced the stored results. The full chain has not been rerun end to end from a clean download.
 
-A future utility script (`utility_compute_distances.py`) can automate this step once your point layers are in place.
+### Data that is not included
 
-## Country adaptation
+Grid data, GDF fire records, GDF fire watchtower and fire management centre locations, and the MTA landslide inventory are not redistributed here. Point `FACVI_OGM_DIR` to a folder holding your own copies of the institutional geodatabases. If `ogr2ogr` or `gdalwarp` is not on `PATH`, set `OGR2OGR` or `GDALWARP`.
+
+MODIS downloads need a free NASA Earthdata account. Credentials are read from environment variables (`EARTHDATA_USERNAME` / `EARTHDATA_PASSWORD`; `10b_modis_snow.py` uses `EARTHDATA_USER` / `EARTHDATA_PASS`) and must never be stored in a file.
+
+### Role of the fire-infrastructure variables
+
+N4 and N5 carry 24.25% of the reference-scenario weight, while N1 to N3 together carry 0.74%. Without N4 and N5 the Network dimension keeps its 25% share, which is then distributed over N1 to N3. In the Türkiye data the rank correlation between this reduced index and the full index is 0.795, and its correlation with wildfire response time is 0.310 (full index: 0.367).
+
+## Generalized pipeline (repository root)
+
+### Country adaptation
 
 All country-specific settings live in `config.py`. To run the pipeline for a different country, change only these fields:
 
@@ -52,9 +93,9 @@ SRTM_LAT_RANGE = (47, 56)
 SRTM_LON_RANGE = (6, 16)
 ```
 
-No other file needs to change. Output filenames are derived from `COUNTRY_CODE` automatically.
+Country-specific paths derive from these settings. Output filenames are derived from `COUNTRY_CODE` automatically.
 
-## Installation
+### Installation
 
 Conda is recommended (handles GDAL binary builds):
 
@@ -79,7 +120,7 @@ export GDAL_OGR2OGR=/path/to/ogr2ogr   # Linux/macOS
 set GDAL_OGR2OGR=C:\path\to\ogr2ogr.exe  # Windows
 ```
 
-## MODIS credentials
+### MODIS credentials
 
 Steps 01 and 08 download MODIS data from NASA Earthdata. Credentials are read from environment variables only and must never be stored in any file:
 
@@ -90,7 +131,7 @@ export EARTHDATA_PASSWORD=your_password
 
 Register for a free account at https://urs.earthdata.nasa.gov/
 
-## Pipeline steps
+### Pipeline steps
 
 ```
 facvi/
@@ -115,7 +156,7 @@ facvi/
 
 `*` Steps 13-15 require external validation data (see below).
 
-## Run the full pipeline
+### Run the full pipeline
 
 ```bash
 # Full run
@@ -133,7 +174,7 @@ python run_pipeline.py \
 python run_pipeline.py --stop-on-error
 ```
 
-## Validation data formats
+### Validation data formats
 
 ### Fire inventory (steps 13 and 15)
 
@@ -159,7 +200,7 @@ Public sources:
 - NASA Global Landslide Catalog: https://gpm.nasa.gov/landslides/
 - Froude & Petley (2018): https://doi.org/10.5194/nhess-18-2161-2018
 
-## Outputs
+### Outputs
 
 After a full run, outputs are in:
 
@@ -184,7 +225,7 @@ outputs/
   (validation outputs if steps 13-15 were run)
 ```
 
-## Data directory structure
+### Data directory structure
 
 Create the following before running:
 
@@ -200,21 +241,6 @@ data/
 ```
 
 If WorldClim files are absent, steps 09 and 10 fall back to spatially structured synthetic deltas (suitable for testing, not for publication).
-
-## Differences from the published paper
-
-The following methodological differences exist between the GitHub pipeline and the published analysis. They are intentional: the GitHub version removes all proprietary dependencies and SAGA/Windows-only tools to make the pipeline globally reproducible.
-
-| Aspect | Published paper | This pipeline | Impact |
-|--------|----------------|---------------|--------|
-| TWI method | SAGA Wetness Index (Conrad et al., 2015), with plan curvature correction | pysheds D8 flow accumulation | TWI cell values differ; S2 entropy weight slightly affected |
-| Forest domain source | CORINE Land Cover 2018 (classes 311-313, 321-323) | ESA WorldCover 2021 (class 10: Tree Cover) | Grid cell selection marginally different |
-| CRS (Turkey) | EPSG:5255 (ITRF96/TM30) | EPSG:32636 (UTM Zone 36N) | Sub-metre distance differences at national scale |
-| N4/N5 data | GDF fire infrastructure (Turkey-specific) | User-provided or absent | If absent: Network dimension loses 24% weight (see note above) |
-| Fire validation data | GDF incident database (33,116 records) | User-provided standard GeoPackage | Results in step 13 depend on data quality |
-| Landslide data | MTA national inventory (Turkey) | User-provided GeoPackage | Results in step 14 depend on inventory completeness |
-
-None of these differences affect the core FACVI formula, entropy weighting logic, or dimension structure.
 
 ## Methodology reference
 
