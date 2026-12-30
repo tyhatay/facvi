@@ -13,6 +13,7 @@ Run from the repository root, after the data preparation steps below (up to and 
 
 ```bash
 python analysis/23_climate_observed.py          # observed 2001-2023 bioclimatic variables
+python analysis/28_fire_records.py              # evaluation records: forest fires only, duplicates removed
 python analysis/16_access_index_v2.py           # index, response time, sensitivity, landslides, snow projection
 python analysis/17_vulnerability_by_region.py   # exposure by class and ecoregion, LISA
 python analysis/24_snow_temporal.py             # snow method: fit on 2001-2012, test on 2013-2023
@@ -24,13 +25,15 @@ python analysis/21_open_data_index.py           # open-data version: Turkiye, an
 python analysis/22_station_distance.py          # response time by distance to the nearest mapped fire station
 ```
 
+`28` reads `YANGIN.gdb` from the folder in `FACVI_OGM_DIR` and replaces the two fire cache files in `data/fire_cache/` that `08_fire_validation.py` writes, so run it after `08` if you run both. It keeps record type `0` (field `YANGIN_TURU`), removes duplicate entries for the same place, date and hour, and drops records without a burned area. The meaning of the type codes was inferred from the record notes and from annual counts; it is not documented in the geodatabase.
+
 The file numbers written by `26` are not the figure numbers of the article: article Figures 3-6 are `Figure 4`, `6`, `9` and `12`, and Figures S1-S3 are `Figure 5`, `7` and `8`. Figure 1 comes from `00_study_area_figure.py`. `19_vulnerability_figures.py` drew the figures of a previous draft and is superseded by `26`.
 
 `21` expects the Portugal inputs under `data/portugal_inputs/`: `osm/portugal-latest.osm.pbf` (Geofabrik), `dem/*.tif` (Copernicus GLO-30), `worldcover/*.tif` (ESA WorldCover 2021) and `soil/{clay,silt,sand,soc}_{0-5cm,5-15cm,15-30cm}.tif` (SoilGrids 2.0), plus `data/portugal_sgif/FOGOS.csv` (Portuguese Rural Fire Database, https://doi.org/10.5281/zenodo.24064308, CC BY 4.0). `20` and `21` need the Natural Earth 1:10m country shapefile; set `COUNTRIES_SHP` to its path.
 
 `20a_nordic_forest_mask.py` and `20_exposure_other_countries.py` (Sweden, Finland, Portugal) are exploratory and are not part of the manuscript.
 
-These scripts were run from the author's project folder. The copies here differ in file paths and in the added fire-station extraction step in `21`. Of the copies, `16`, `17`, `18`, `22`, `23`, `24`, `25`, `26` and `27` were rerun from this folder.
+These scripts were run from the author's project folder. The copies here differ in file paths and in the added fire-station extraction step in `21`. Of the copies, `16`, `17`, `18`, `22`, `23`, `24`, `25`, `26`, `27` and `28` were rerun from this folder.
 
 ## Earlier version (FACVI)
 
