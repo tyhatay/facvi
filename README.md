@@ -15,6 +15,7 @@ Run from the repository root, after the data preparation steps below (up to and 
 python analysis/23_climate_observed.py          # observed 2001-2023 bioclimatic variables
 python analysis/28_fire_records.py              # evaluation records: forest fires only, duplicates removed
 python analysis/16_access_index_v2.py           # index, response time, sensitivity, landslides, snow projection
+python analysis/29_late_arrivals.py             # share of fires reached after more than 20 min, by class
 python analysis/17_vulnerability_by_region.py   # exposure by class and ecoregion, LISA
 python analysis/24_snow_temporal.py             # snow method: fit on 2001-2012, test on 2013-2023
 python analysis/25_robustness.py                # summer contrast, elevation bands, alternative index constructions
@@ -33,7 +34,7 @@ The file numbers written by `26` are not the figure numbers of the article: arti
 
 `20a_nordic_forest_mask.py` and `20_exposure_other_countries.py` (Sweden, Finland, Portugal) are exploratory and are not part of the manuscript.
 
-These scripts were run from the author's project folder. The copies here differ in file paths and in the added fire-station extraction step in `21`. Of the copies, `16`, `17`, `18`, `22`, `23`, `24`, `25`, `26`, `27` and `28` were rerun from this folder.
+These scripts were run from the author's project folder. The copies here differ in file paths and in the added fire-station extraction step in `21`. Of the copies, `16`, `17`, `18`, `22`, `23`, `24`, `25`, `26`, `27`, `28` and `29` were rerun from this folder.
 
 ## Earlier version (FACVI)
 
