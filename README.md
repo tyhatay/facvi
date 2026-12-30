@@ -1,28 +1,36 @@
 # FACVI — Forest Access Climate Vulnerability Index
 
-## Current analysis: climate vulnerability of forest access (30 December 2026)
+## Current analysis: forest access constraints and projected climate exposure (30 December 2026)
 
-The manuscript (not yet published) now reads two things side by side instead of summing them into one score:
+The manuscript (not yet published) reads two things side by side instead of summing them into one score:
 
 - a **present-day access constraint**: a 10-variable index (S1-S5, N1-N5) compared with wildfire first-response times;
 - **projected climate exposure**: change in snow-covered days, warmest-month maximum temperature and warmest-quarter precipitation.
 
-Run from the repository root, after the data preparation steps below (up to and including `06_spatial_analysis.py`):
+Present climate is **observed** 2001-2023 climate. Download the nine archives `wc2.1_cruts4.09_2.5m_{tmin,tmax,prec}_{2000-2009,2010-2019,2020-2024}.zip` (about 9.5 GB) from https://geodata.ucdavis.edu/climate/worldclim/2_1/hist/cts4.09/ into `data/climate_hist_download/`.
+
+Run from the repository root, after the data preparation steps below (up to and including `06_spatial_analysis.py`), in this order:
 
 ```bash
+python analysis/23_climate_observed.py          # observed 2001-2023 bioclimatic variables
 python analysis/16_access_index_v2.py           # index, response time, sensitivity, landslides, snow projection
 python analysis/17_vulnerability_by_region.py   # exposure by class and ecoregion, LISA
+python analysis/24_snow_temporal.py             # snow method: fit on 2001-2012, test on 2013-2023
+python analysis/25_robustness.py                # summer contrast, elevation bands, alternative index constructions
 python analysis/18_robustness_of_exposure.py    # model-by-model check
-python analysis/19_vulnerability_figures.py     # figures, written to outputs/v2/paper/
+python analysis/26_article_figures.py           # result figures, written to outputs/v2/paper4/
+python analysis/27_workflow_figure.py           # workflow figure, written to outputs/v2/paper/
 python analysis/21_open_data_index.py           # open-data version: Turkiye, and a preliminary trial in Portugal
 python analysis/22_station_distance.py          # response time by distance to the nearest mapped fire station
 ```
+
+The file numbers written by `26` are not the figure numbers of the article: article Figures 3-6 are `Figure 4`, `6`, `9` and `12`, and Figures S1-S3 are `Figure 5`, `7` and `8`. Figure 1 comes from `00_study_area_figure.py`. `19_vulnerability_figures.py` drew the figures of a previous draft and is superseded by `26`.
 
 `21` expects the Portugal inputs under `data/portugal_inputs/`: `osm/portugal-latest.osm.pbf` (Geofabrik), `dem/*.tif` (Copernicus GLO-30), `worldcover/*.tif` (ESA WorldCover 2021) and `soil/{clay,silt,sand,soc}_{0-5cm,5-15cm,15-30cm}.tif` (SoilGrids 2.0), plus `data/portugal_sgif/FOGOS.csv` (Portuguese Rural Fire Database, https://doi.org/10.5281/zenodo.24064308, CC BY 4.0). `20` and `21` need the Natural Earth 1:10m country shapefile; set `COUNTRIES_SHP` to its path.
 
 `20a_nordic_forest_mask.py` and `20_exposure_other_countries.py` (Sweden, Finland, Portugal) are exploratory and are not part of the manuscript.
 
-These scripts were run from the author's project folder. The copies here differ in file paths and in the added fire-station extraction step; of the copies, only `22_station_distance.py` was rerun.
+These scripts were run from the author's project folder. The copies here differ in file paths and in the added fire-station extraction step in `21`. Of the copies, `16`, `17`, `18`, `22`, `23`, `24`, `25`, `26` and `27` were rerun from this folder.
 
 ## Earlier version (FACVI)
 

@@ -200,7 +200,6 @@ R["landslide"] = {"cells": int(slide.sum()), "compound": int(a), "compound_pct":
                   "eco_below_half": int(sum(x[1] < 0.5 for x in aucs)), "eco_n": len(aucs)}
 
 # ── 6. climate projections ──────────────────────────────────────────────────
-F_PRESENT = (2012 - 1985) / (2050.5 - 1985)  # position of 2001-2023 between the baseline and 2041-2060
 MODELS = ["BCC-CSM2-MR", "CNRM-CM6-1", "IPSL-CM6A-LR", "MRI-ESM2-0"]
 SCEN = [("SSP2-4.5 2050", "ssp245_50", "ssp245", "2041-2060"), ("SSP2-4.5 2100", "ssp245_90", "ssp245", "2081-2100"),
         ("SSP5-8.5 2050", "ssp585_50", "ssp585", "2041-2060"), ("SSP5-8.5 2100", "ssp585_90", "ssp585", "2081-2100")]
@@ -223,8 +222,8 @@ def take(path, band):
 base = {b: take(WC / "baseline" / f"wc2.1_2.5m_bio{b}.tif", 1) for b in BIOS}
 fut = {lab: {mod: {b: take(WC / f / f"wc2.1_2.5m_bioc_{mod}_{ssp}_{per}.tif", b) for b in BIOS} for mod in MODELS}
        for lab, f, ssp, per in SCEN}
-near = {b: np.nanmean([fut["SSP2-4.5 2050"][mod][b] for mod in MODELS], axis=0) for b in BIOS}
-present = {b: base[b] + F_PRESENT * (near[b] - base[b]) for b in BIOS}
+_obs = np.load(WC / "observed_bio_turkey_2001_2023.npz")  # written by 23_climate_observed.py
+present = {b: _obs[f"bio{b}"][rows_ - int(_obs["row_off"]), cols_ - int(_obs["col_off"])].astype(float) for b in BIOS}
 snow = grid["snow_days_mean"].values.astype(float)
 ok = np.all([np.isfinite(base[b]) & np.isfinite(present[b]) for b in BIOS], axis=0) & np.isfinite(snow)
 print("climate cells", int(ok.sum()), flush=True)
@@ -239,8 +238,8 @@ def feats(d, mask):
     return np.column_stack([d[1][mask], d[11][mask], d[19][mask]])
 
 
-out_snow, R["snow"] = {}, {"f_present": F_PRESENT, "n_cells": int(ok.sum())}
-for tag, ref in (("corrected", present), ("uncorrected", base)):
+out_snow, R["snow"] = {}, {"present": "observed 2001-2023", "n_cells": int(ok.sum())}
+for tag, ref in (("corrected", present),):
     Xc, yc = feats(ref, ok), snow[ok]
     model = make().fit(Xc, yc)
     fitted = model.predict(Xc)
