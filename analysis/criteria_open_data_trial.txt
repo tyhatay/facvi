@@ -1,0 +1,13 @@
+Written 2026-12-30 before any result of this analysis was computed.
+Open-data access index (works without national fire-facility records): slope, wetness index,
+soil erodibility, snow days, road density, road surface, distance to drainage, distance to the
+nearest OpenStreetMap fire station. NDVI left out in both countries (download failed for Portugal).
+Weights (entropy, same rules as the main index) and min-max limits are estimated in Turkiye and
+applied UNCHANGED to Portugal. Portugal's own quintiles define its five classes.
+Validation: median first-response time per 1 km cell with at least two fires (1-480 min).
+Transfer is supported only if, in Portugal, (1) median response time does not decrease from class 1
+to class 5 and class 5 exceeds class 1, and (2) Spearman rho > 0 with the 95% interval from
+100 km block resampling excluding 0.
+Reported whatever the result: slope only, station distance only, slope + station distance, equal
+weights. The index adds something only if its difference from slope + station distance excludes 0.
+Secondary (not a criterion): weights and limits re-estimated within Portugal.

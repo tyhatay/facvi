@@ -1,15 +1,32 @@
 # FACVI — Forest Access Climate Vulnerability Index
 
-A composite index of forest access vulnerability built from 14 variables in three dimensions.
+## Current analysis: climate vulnerability of forest access (30 December 2026)
 
-This repository holds two sets of code:
+The manuscript (not yet published) now reads two things side by side instead of summing them into one score:
 
-| Folder | Purpose |
-|--------|---------|
-| `analysis/` | The scripts that produced the Türkiye results of the FACVI manuscript (not yet published) |
-| repository root | A generalized version of the pipeline for other study areas. It is **not** the code behind the manuscript numbers, and its results have not been verified against them |
+- a **present-day access constraint**: a 10-variable index (S1-S5, N1-N5) compared with wildfire first-response times;
+- **projected climate exposure**: change in snow-covered days, warmest-month maximum temperature and warmest-quarter precipitation.
 
-**Update, 29 December 2026.** The earlier Türkiye figures in `figures/` came from a run that used the wrong WorldClim bioclimatic layers. The analysis was rerun with BIO1, BIO12, BIO5 and BIO15, and the figures were replaced. Do not use results from the earlier figures.
+Run from the repository root, after the data preparation steps below (up to and including `06_spatial_analysis.py`):
+
+```bash
+python analysis/16_access_index_v2.py           # index, response time, sensitivity, landslides, snow projection
+python analysis/17_vulnerability_by_region.py   # exposure by class and ecoregion, LISA
+python analysis/18_robustness_of_exposure.py    # model-by-model check
+python analysis/19_vulnerability_figures.py     # figures, written to outputs/v2/paper/
+python analysis/21_open_data_index.py           # open-data version: Turkiye, and a preliminary trial in Portugal
+python analysis/22_station_distance.py          # response time by distance to the nearest mapped fire station
+```
+
+`21` expects the Portugal inputs under `data/portugal_inputs/`: `osm/portugal-latest.osm.pbf` (Geofabrik), `dem/*.tif` (Copernicus GLO-30), `worldcover/*.tif` (ESA WorldCover 2021) and `soil/{clay,silt,sand,soc}_{0-5cm,5-15cm,15-30cm}.tif` (SoilGrids 2.0), plus `data/portugal_sgif/FOGOS.csv` (Portuguese Rural Fire Database, https://doi.org/10.5281/zenodo.24064308, CC BY 4.0). `20` and `21` need the Natural Earth 1:10m country shapefile; set `COUNTRIES_SHP` to its path.
+
+`20a_nordic_forest_mask.py` and `20_exposure_other_countries.py` (Sweden, Finland, Portugal) are exploratory and are not part of the manuscript.
+
+These scripts were run from the author's project folder. The copies here differ in file paths and in the added fire-station extraction step; of the copies, only `22_station_distance.py` was rerun.
+
+## Earlier version (FACVI)
+
+The rest of this file describes the earlier formulation, a composite of 14 variables. The images in `figures/` belong to it, not to the current manuscript.
 
 ## Variables
 
