@@ -1,6 +1,6 @@
 # FACVI — Forest Access Climate Vulnerability Index
 
-## Current analysis: forest access constraints and projected climate exposure (30 December 2026)
+## Current analysis: forest access constraints and projected climate exposure (2 January 2027)
 
 The manuscript (not yet published) reads two things side by side instead of summing them into one score:
 
@@ -25,6 +25,21 @@ python analysis/27_workflow_figure.py           # workflow figure, written to ou
 python analysis/21_open_data_index.py           # open-data version: Turkiye, and a preliminary trial in Portugal
 python analysis/22_station_distance.py          # response time by distance to the nearest mapped fire station
 ```
+
+Monthly snow and ground conditions, and the further checks, need eight more files: `wc2.1_2.5m_{tmin,prec}_{BCC-CSM2-MR,CNRM-CM6-1,IPSL-CM6A-LR,MRI-ESM2-0}_ssp245_2041-2060.tif` (about 1.6 GB) from https://geodata.ucdavis.edu/cmip6/2.5m/ into `data/cmip6_monthly_download/`. Then run:
+
+```bash
+python analysis/30_revision_checks.py A        # evaluation without the fire-facility distances
+python analysis/30_revision_checks.py B        # spatial dependence
+python analysis/30_revision_checks.py C        # uncertainty of projected snow cover
+python analysis/31_soft_season.py validate     # monthly snow model against observations
+python analysis/31_soft_season.py project      # frozen, soft and dry ground by month, 2041-2060
+python analysis/32_finland_test.py             # the monthly proxy applied to Finnish forest
+python analysis/33_monthly_uncertainty.py      # intervals for the monthly results
+python analysis/34_operations_by_region.py     # softer shoulder months by ecoregion
+```
+
+Results are written to `outputs/checks/`. Snow-covered and frozen ground are climatic proxies, not measurements of soil frost or moisture. The Finnish comparison did not meet one of the criteria set for it in advance and is not a validation.
 
 `28` reads `YANGIN.gdb` from the folder in `FACVI_OGM_DIR` and replaces the two fire cache files in `data/fire_cache/` that `08_fire_validation.py` writes, so run it after `08` if you run both. It keeps record type `0` (field `YANGIN_TURU`), removes duplicate entries for the same place, date and hour, and drops records without a burned area. The meaning of the type codes was inferred from the record notes and from annual counts; it is not documented in the geodatabase.
 
