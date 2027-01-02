@@ -14,6 +14,8 @@ import pyogrio
 
 GDB = os.path.join(os.environ.get("FACVI_OGM_DIR", "data/ogm"), "YANGIN.gdb")
 CACHE, OUT = Path("data/fire_cache"), Path("outputs/v2")
+CACHE.mkdir(parents=True, exist_ok=True)
+OUT.mkdir(parents=True, exist_ok=True)
 FOREST = "0"          # record type of forest fires (field YANGIN_TURU)
 RT_MIN, RT_MAX = 1, 480
 

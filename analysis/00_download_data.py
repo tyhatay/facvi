@@ -1028,7 +1028,7 @@ def main():
 
     check_data_status()
     log.info("İndirme tamamlandı. Şimdi pipeline çalıştırabilirsiniz:")
-    log.info("  python run_pipeline.py")
+    log.info("  see README.md for the run order")
 
 
 if __name__ == "__main__":

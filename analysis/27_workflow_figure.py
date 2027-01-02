@@ -1,4 +1,7 @@
-"""Figure 2 of the revised manuscript: same design as analysis/14_pipeline_figure.py, new structure."""
+"""
+Figure 2 of the article: data, variables, weighting and outputs.
+Run from the repository root.
+"""
 from pathlib import Path
 
 import matplotlib
@@ -8,7 +11,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from matplotlib.path import Path as MPath
 
-OUT = Path("outputs/v2/paper/Figure_workflow_v3.png")
+OUT = Path("outputs/v2/paper/Figure_workflow.png")
 OUT.parent.mkdir(parents=True, exist_ok=True)
 
 PURPLE = ("#e1d5e7", "#9673a6")
@@ -71,8 +74,8 @@ for i in (5, 6, 7):
     arrow([(sx[i] + 53, 100), (974, 116), (974, 130)], RED[1])
 
 # Variables
-for i, t in enumerate(["E1 - Change in snow-covered days", "E2 - Change in max. temperature",
-                       "E3 - Change in warmest-qtr precip."]):
+for i, t in enumerate(["E1 - Change in snow-covered days", "E2 - Monthly snow and frost",
+                       "E3 - Soft (unfrozen, wet) ground"]):
     box(230, 130 + 40 * i, 208, 30, t, BLUE, align="left", radius=4)
 for i, t in enumerate(["S1 - Slope (°)", "S2 - Topographic Wetness Index", "S3 - Soil erodibility (K-factor)",
                        "S4 - NDVI (inverted)", "S5 - Snow cover days yr$^{-1}$"]):
@@ -95,7 +98,7 @@ arrow([(813, 397), (974, 430)], RED[1])
 box(548, 430, 208, 30, "Physical: 58.3% | n = 5", GREEN)
 box(870, 430, 208, 30, "Network: 41.7% | n = 5", RED)
 arrow([(334, 240), (334, 361)], BLUE[1])
-box(200, 361, 270, 99, "Projections\nSSP2-4.5 and SSP5-8.5\n2041–2060 and 2081–2100\nfour climate models", BLUE)
+box(200, 361, 270, 99, "Projections\nsnow: SSP2-4.5 and SSP5-8.5\nby month: SSP2-4.5, 2041–2060\nfour climate models", BLUE)
 
 # The index, and the reading of constraint with exposure
 arrow([(652, 460), (813, 500)], GREEN[1])
@@ -105,7 +108,7 @@ box(548, 500, 530, 60, "Forest Access Constraint Index (per 1 km$^2$ cell, n = 3
 box(200, 500, 270, 60, "Climate exposure\nreported separately,\nnot added to the index", BLUE)
 arrow([(335, 460), (335, 500)], BLUE[1])
 
-box(220, 609, 270, 60, "Climate vulnerability\nconstraint and exposure read together\n(class, ecoregion, map)", TEAL)
+box(220, 609, 270, 60, "Climate vulnerability\nconstraint and exposure read together\n(class, month, map)", TEAL)
 arrow([(335, 560), (355, 609)], BLUE[1])
 arrow([(813, 560), (420, 609)], GREY[1])
 for x, t in zip([590, 750, 910], ["GDF response-\ntime evaluation", "Sensitivity\nanalysis",
