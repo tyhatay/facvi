@@ -2,7 +2,9 @@
 When snow cover shrinks, is the released time frozen, soft (unfrozen and wet) or dry?
 Run from the repository root:
   python -I -X utf8 analysis/31_soft_season.py validate   (observed data only)
-  python -I -X utf8 analysis/31_soft_season.py project    (needs data/cmip6_monthly_download)
+  python -I -X utf8 analysis/31_soft_season.py project    (needs data/cmip6_monthly_download and data/cmip6_tmax_download)
+Mean temperature is (minimum + maximum) / 2, present and future. "halfrange" rows keep the earlier shortcut
+(future minimum plus half the present daily range) as a sensitivity. Projection values are in days.
 """
 import json
 import sys
@@ -21,6 +23,8 @@ ROOT = Path.cwd()
 OUT = ROOT / "outputs" / "checks"
 WC = ROOT / "data" / "worldclim"
 FUT = ROOT / "data" / "cmip6_monthly_download"
+FUT_TX = ROOT / "data" / "cmip6_tmax_download"
+OUT3 = ROOT / "outputs" / "checks"
 MODELS = ["BCC-CSM2-MR", "CNRM-CM6-1", "IPSL-CM6A-LR", "MRI-ESM2-0"]
 DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 STAGE = sys.argv[1]
@@ -115,7 +119,7 @@ if STAGE == "validate":
 
 if STAGE == "project":
     def read_future(var, model):
-        with rasterio.open(FUT / f"wc2.1_2.5m_{var}_{model}_ssp245_2041-2060.tif") as s:
+        with rasterio.open((FUT_TX if var == "tmax" else FUT) / f"wc2.1_2.5m_{var}_{model}_ssp245_2041-2060.tif") as s:
             assert s.count == 12 and s.transform.almost_equals(T), (var, model)
             win = rasterio.windows.Window(int(z["col_off"]), int(z["row_off"]), z["tmin"].shape[3], z["tmin"].shape[2])
             a = s.read(window=win).astype("float32")
@@ -128,35 +132,52 @@ if STAGE == "project":
     fitted_model = make().fit(X, y)
     fitted = fitted_model.predict(X)
 
-    def split(s, tmin, prec, frost, wet):
-        tmean = tmin + dtr / 2
+    def split(s, tmin, tmax, prec, frost, wet):
+        tmean = (tmin + tmax) / 2
         frozen = tmin < frost
         humid = prec >= (2 * tmean if wet == "gaussen" else wet)
         free = 1 - s
         return {"snow": s, "frozen": free * frozen, "soft": free * (~frozen & humid), "dry": free * (~frozen & ~humid)}
 
-    rows_out = []
+    rows_out, parts = [], []
     for m in MODELS:
-        tn, pr = read_future("tmin", m), read_future("prec", m)
-        assert np.isfinite(tn).all() and np.isfinite(pr).all()
+        tn, pr, tx = read_future("tmin", m), read_future("prec", m), read_future("tmax", m)
+        assert np.isfinite(tn).all() and np.isfinite(pr).all() and np.isfinite(tx).all()
         sf = np.clip(S + (fitted_model.predict(feats(tn, pr)) - fitted).reshape(S.shape), 0, 1)
-        for frost in (-2.0, 0.0, 2.0):
-            for wet in ("gaussen", 50.0, 100.0):
-                now, fut = split(S, TN, PR, frost, wet), split(sf, tn, pr, frost, wet)
-                for name, mask in sets.items():
-                    row = {"model": m, "frost": frost, "wet": str(wet), "set": name, "cells": int(mask.sum())}
-                    for k in now:
-                        row[k + "_now"] = float(now[k][:, mask].sum(axis=0).mean())
-                        row[k + "_fut"] = float(fut[k][:, mask].sum(axis=0).mean())
-                    row["soft_by_month_now"] = [round(float(v), 3) for v in now["soft"][:, mask].mean(axis=1)]
-                    row["soft_by_month_fut"] = [round(float(v), 3) for v in fut["soft"][:, mask].mean(axis=1)]
-                    if frost == 0.0 and wet == "gaussen":
-                        row["snow_by_month_now"] = [round(float(v), 3) for v in S[:, mask].mean(axis=1)]
-                        row["snow_by_month_fut"] = [round(float(v), 3) for v in sf[:, mask].mean(axis=1)]
-                    rows_out.append(row)
+        for tmean_rule, tx_fut in (("tmax", tx), ("halfrange", tn + dtr)):
+            for frost in (-2.0, 0.0, 2.0):
+                for wet in ("gaussen", 50.0, 100.0):
+                    now, fut = split(S, TN, TX, PR, frost, wet), split(sf, tn, tx_fut, pr, frost, wet)
+                    gap = sum(fut[k] - now[k] for k in now)
+                    assert np.nanmax(np.abs(gap)) < 1e-4          # the four states always add up to the month
+                    for name, mask in sets.items():
+                        row = {"tmean": tmean_rule, "model": m, "frost": frost, "wet": str(wet), "set": name, "cells": int(mask.sum())}
+                        for k in now:
+                            row[k + "_now"] = float((now[k][:, mask] * DAYS[:, None]).sum(axis=0).mean())
+                            row[k + "_fut"] = float((fut[k][:, mask] * DAYS[:, None]).sum(axis=0).mean())
+                        row["soft_by_month_now"] = [round(float(v), 4) for v in now["soft"][:, mask].mean(axis=1)]
+                        row["soft_by_month_fut"] = [round(float(v), 4) for v in fut["soft"][:, mask].mean(axis=1)]
+                        if frost == 0.0 and wet == "gaussen":
+                            row["snow_by_month_now"] = [round(float(v), 4) for v in S[:, mask].mean(axis=1)]
+                            row["snow_by_month_fut"] = [round(float(v), 4) for v in sf[:, mask].mean(axis=1)]
+                        rows_out.append(row)
+        # which part of the monthly change comes from less snow, which from the warmer and different weather
+        sel = sets["forest_snow90"]
+        base = split(S, TN, TX, PR, 0.0, "gaussen")["soft"]
+        only_snow = split(sf, TN, TX, PR, 0.0, "gaussen")["soft"] - base
+        only_climate = split(S, tn, tx, pr, 0.0, "gaussen")["soft"] - base
+        total = split(sf, tn, tx, pr, 0.0, "gaussen")["soft"] - base
+        for part, d in (("snow", only_snow), ("climate", only_climate), ("interaction", total - only_snow - only_climate), ("total", total)):
+            parts.append({"model": m, "part": part, "by_month": [float(v) for v in d[:, sel].mean(axis=1) * DAYS]})
         print(m, "done", flush=True)
     t = pd.DataFrame(rows_out)
-    t.to_csv(OUT / "soft_season_all.csv", index=False)
+    t.to_csv(OUT3 / "soft_season_all.csv", index=False)
+    P = pd.DataFrame(parts)
+    R["decomposition"] = {part: [round(float(v), 2) for v in np.mean(np.vstack(g.by_month), axis=0)] for part, g in P.groupby("part")}
+    half = t[(t.tmean == "halfrange") & (t.frost == 0.0) & (t.wet == "gaussen")]
+    R["halfrange"] = {name: {k: round(float((g[k + "_fut"] - g[k + "_now"]).mean()), 2) for k in ("snow", "frozen", "soft", "dry")}
+                      for name, g in half.groupby("set")}
+    t = t[t.tmean == "tmax"]
     for name in sets:
         main = t[(t.set == name) & (t.frost == 0.0) & (t.wet == "gaussen")]
         R[name] = {}
@@ -166,5 +187,5 @@ if STAGE == "project":
             R[name][k] = {"now": round(float(main[k + "_now"].mean()), 2), "change_mean": round(float(d.mean()), 2),
                           "change_by_model": [round(float(v), 2) for v in d],
                           "change_all_thresholds": [round(float(alld.min()), 2), round(float(alld.max()), 2)]}
-    (OUT / "soft_season_projection.json").write_text(json.dumps(R, indent=1), encoding="utf-8")
+    (OUT3 / "soft_season_projection.json").write_text(json.dumps(R, indent=1), encoding="utf-8")
 print(json.dumps(R, indent=1))

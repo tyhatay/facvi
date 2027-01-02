@@ -18,7 +18,7 @@ N_REFIT = 100
 
 
 def read_future(var, model):
-    with rasterio.open(FUT / f"wc2.1_2.5m_{var}_{model}_ssp245_2041-2060.tif") as s:
+    with rasterio.open((FUT_TX if var == "tmax" else FUT) / f"wc2.1_2.5m_{var}_{model}_ssp245_2041-2060.tif") as s:
         assert s.count == 12 and s.transform.almost_equals(T), (var, model)
         win = rasterio.windows.Window(int(z["col_off"]), int(z["row_off"]), z["tmin"].shape[3], z["tmin"].shape[2])
         a = s.read(window=win).astype("float32")
@@ -26,12 +26,12 @@ def read_future(var, model):
 
 
 sel = forest[ok] & (grid["snow_days_mean"].values[ok] >= 90)
-s_now, tn_now, pr_now, dtr = S[:, sel], TN[:, sel], PR[:, sel], (TX - TN)[:, sel]
-future = {m: (read_future("tmin", m)[:, sel], read_future("prec", m)[:, sel]) for m in MODELS}
+s_now, tn_now, tx_now, pr_now = S[:, sel], TN[:, sel], TX[:, sel], PR[:, sel]
+future = {m: tuple(read_future(v, m)[:, sel] for v in ("tmin", "tmax", "prec")) for m in MODELS}
 
 
-def split(s, tmin, prec, frost=0.0, wet="gaussen"):
-    humid = prec >= (2 * (tmin + dtr / 2) if wet == "gaussen" else wet)
+def split(s, tmin, tmax, prec, frost=0.0, wet="gaussen"):
+    humid = prec >= (2 * ((tmin + tmax) / 2) if wet == "gaussen" else wet)
     frozen = tmin < frost
     free = 1 - s
     return {"soft": free * (~frozen & humid), "dry": free * (~frozen & ~humid)}
@@ -48,15 +48,17 @@ for rep in range(N_REFIT):
     r = (np.arange(12)[:, None] * n + idx).ravel()
     model = make().fit(X[r], y[r])
     fitted = model.predict(feats(tn_now, pr_now))
-    for gcm, (tn, pr) in future.items():
+    for gcm, (tn, tx, pr) in future.items():
         sf = np.clip(s_now + (model.predict(feats(tn, pr)) - fitted).reshape(s_now.shape), 0, 1)
         for frost in (-2.0, 0.0, 2.0):
             for wet in ("gaussen", 50.0, 100.0):
-                a, b = split(s_now, tn_now, pr_now, frost, wet), split(sf, tn, pr, frost, wet)
-                d = {k: (b[k] - a[k]).mean(axis=1) * 30.4 for k in a}
+                a, b = split(s_now, tn_now, tx_now, pr_now, frost, wet), split(sf, tn, tx, pr, frost, wet)
+                d = {k: (b[k] - a[k]).mean(axis=1) * DAYS for k in a}
                 rows_out.append({"rep": rep, "model": gcm, "frost": frost, "wet": str(wet),
                                  "snow": float(((sf - s_now) * DAYS[:, None]).sum(axis=0).mean()),
                                  "soft_mar_apr": float(d["soft"][2] + d["soft"][3]), "soft_nov": float(d["soft"][10]),
+                                 "soft_sep": float(d["soft"][8]),
+                                 "soft_other9": float(d["soft"].sum() - d["soft"][2] - d["soft"][3] - d["soft"][10]),
                                  "soft": float(d["soft"].sum()), "dry": float(d["dry"].sum())})
     if rep % 10 == 9:
         print("refit", rep + 1, flush=True)
@@ -66,7 +68,7 @@ t.to_csv(OUT2 / "monthly_uncertainty_all.csv", index=False)
 cen = t[(t.frost == 0.0) & (t.wet == "gaussen")]
 assert len(cen) == N_REFIT * 4
 R = {"cells": int(sel.sum()), "projections": len(cen)}
-for k in ("snow", "soft_mar_apr", "soft_nov", "soft", "dry"):
+for k in ("snow", "soft_mar_apr", "soft_nov", "soft_sep", "soft_other9", "soft", "dry"):
     every = [g[k].quantile(0.025) for _, g in t.groupby(["frost", "wet"])]
     R[k] = {"mean": round(float(cen[k].mean()), 2), "ci95": [round(float(cen[k].quantile(q)), 2) for q in (0.025, 0.975)],
             "lowest_lower_bound_any_threshold": round(float(min(every)), 2),
